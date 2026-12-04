@@ -1,0 +1,102 @@
+open Gyro
+open Gyro_types
+node test_threshold_verif returns (ok : bool)
+var v : bool; v_1 : bool; v_2 : bool; v_3 : bool; v_4 : bool; v_5 : bool;
+    v_6 : bool;
+let
+  ok = (v_5 & v_6);
+  v_6 = Gyro.threshold_verif(0.000000, 4.000000);
+  v_5 = (v_2 & v_4);
+  v_4 = not(v_3);
+  v_3 = Gyro.threshold_verif(6.000000, 4.000000);
+  v_2 = (v & v_1);
+  v_1 = Gyro.threshold_verif(4.000000, 4.000000);
+  v = Gyro.threshold_verif(2.000000, 4.000000)
+tel
+
+node test_stable(t : int) returns (ok : bool)
+var remaining : int; complete : bool; bias : Gyro_types.vec3;
+    raw : Gyro_types.ivec3; v : bool; v_7 : int; v_8 : bool; v_9 : bool;
+    v_10 : bool; v_11 : bool;
+let
+  ok = if v_8 then v_11 else true;
+  v_11 = (v_9 & v_10);
+  v_10 = (remaining = 2);
+  v_9 = not(complete);
+  v_8 = (t = 1);
+  (bias, complete, remaining) =
+    Gyro.gyro_calibration_automaton(raw, false, 2, 4.000000);
+  raw =
+    { Gyro_types.iv_x = v_7; Gyro_types.iv_y = ~-(18); Gyro_types.iv_z = 9 };
+  v_7 = if v then 20 else 26;
+  v = (t = 0)
+tel
+
+node test_bias(t : int) returns (ok : bool)
+var remaining : int; complete : bool; bias : Gyro_types.vec3;
+    raw : Gyro_types.ivec3; v : bool; v_12 : bool; v_13 : int; v_14 : int;
+    v_15 : bool; v_16 : bool; v_17 : int; v_18 : int; v_19 : bool;
+    v_20 : bool; v_21 : int; v_22 : int; v_23 : bool; v_24 : bool;
+    v_25 : bool; v_26 : bool; v_27 : bool; v_28 : bool; v_29 : bool;
+let
+  ok = if v_23 then v_29 else true;
+  v_29 = (v_27 & v_28);
+  v_28 = (bias.Gyro_types.v_z = 9.000000);
+  v_27 = (v_25 & v_26);
+  v_26 = (bias.Gyro_types.v_y = (0.000000 -. 18.000000));
+  v_25 = (complete & v_24);
+  v_24 = (bias.Gyro_types.v_x = 24.000000);
+  v_23 = (t = 3);
+  (bias, complete, remaining) =
+    Gyro.gyro_calibration_automaton(raw, false, 4, 4.000000);
+  raw =
+    { Gyro_types.iv_x = 
+      v_14;
+      Gyro_types.iv_y = 
+      v_18;
+      Gyro_types.iv_z = 
+      v_22 };
+  v_22 = if v_19 then 7 else v_21;
+  v_21 = if v_20 then 11 else 9;
+  v_20 = (t = 2);
+  v_19 = (t = 0);
+  v_18 = if v_15 then ~-(16) else v_17;
+  v_17 = if v_16 then ~-(20) else ~-(18);
+  v_16 = (t = 2);
+  v_15 = (t = 0);
+  v_14 = if v then 22 else v_13;
+  v_13 = if v_12 then 26 else 24;
+  v_12 = (t = 2);
+  v = (t = 0)
+tel
+
+node test_automaton(t : int) returns (ok : bool)
+var remaining : int; complete : bool; bias : Gyro_types.vec3;
+    raw : Gyro_types.ivec3; v : bool; v_30 : bool; v_31 : int; v_32 : bool;
+    v_33 : bool; v_34 : bool; v_35 : bool;
+let
+  ok = if v then v_33 else v_35;
+  v_35 = (complete & v_34);
+  v_34 = (remaining = 0);
+  v_33 = (v_30 & v_32);
+  v_32 = (remaining = v_31);
+  v_31 = (3 - t);
+  v_30 = not(complete);
+  v = (t < 3);
+  (bias, complete, remaining) =
+    Gyro.gyro_calibration_automaton(raw, false, 4, 4.000000);
+  raw =
+    { Gyro_types.iv_x = 24; Gyro_types.iv_y = ~-(18); Gyro_types.iv_z = 9 }
+tel
+
+node main returns (u1 : bool; u2 : bool; u3 : bool; u4 : bool)
+var t : int; v : int;
+let
+  u4 = test_automaton(t);
+  u3 = test_bias(t);
+  u2 = test_stable(t);
+  u1 = test_threshold_verif();
+  t = 0 fby v;
+  v = (t + 1)
+tel
+

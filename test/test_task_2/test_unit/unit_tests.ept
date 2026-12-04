@@ -1,0 +1,92 @@
+open Gyro
+open Gyro_types
+
+(* U1 : Verification des seuils *)
+fun test_threshold_verif() returns (ok:bool)
+let
+    ok = threshold_verif(2.0, 4.0)
+         and threshold_verif(4.0, 4.0)
+         and not threshold_verif(6.0, 4.0)
+         and threshold_verif(0.0, 4.0);
+tel
+
+(* U2 : Verification de la stabilite *)
+node test_stable(t:int) returns (ok:bool)
+var
+    raw:ivec3;
+    bias:vec3;
+    complete:bool;
+    remaining:int;
+let
+    raw = {
+        iv_x = if t = 0 then 20 else 26;
+        iv_y = -18;
+        iv_z = 9
+    };
+
+    (bias, complete, remaining) = gyro_calibration_automaton(raw, false, 2, 4.0);
+
+    ok = if t = 1 then not complete and (remaining = 2) else true;
+tel
+
+
+(* U3 : Verification du biais *)
+node test_bias(t:int) returns (ok:bool)
+var
+    raw:ivec3;
+    bias:vec3;
+    complete:bool;
+    remaining:int;
+let
+    raw = {
+        iv_x = if t = 0 then 22
+               else if t = 2 then 26 else 24;
+        iv_y = if t = 0 then -16
+               else if t = 2 then -20 else -18;
+        iv_z = if t = 0 then 7
+               else if t = 2 then 11 else 9
+    };
+
+    (bias, complete, remaining) =
+        gyro_calibration_automaton(raw, false, 4, 4.0);
+
+    ok = if t = 3 then
+            complete
+            and (bias.v_x = 24.0)
+            and (bias.v_y = (0.0 -. 18.0))
+            and (bias.v_z = 9.0)
+         else true;
+tel
+
+
+(* U4 : Verification de l'automate *)
+node test_automaton(t:int) returns (ok:bool)
+var
+    raw:ivec3;
+    bias:vec3;
+    complete:bool;
+    remaining:int;
+let
+    raw = {iv_x = 24; iv_y = -18; iv_z = 9};
+
+    (bias, complete, remaining) =
+        gyro_calibration_automaton(raw, false, 4, 4.0);
+
+    ok = if t < 3 then
+             not complete and (remaining = 3-t)
+         else
+             complete and (remaining = 0);
+tel
+
+
+(* Execution des 4 tests *)
+node main() returns (u1,u2,u3,u4:bool)
+var t:int;
+let
+    t = 0 fby (t+1);
+
+    u1 = test_threshold_verif();
+    u2 = test_stable(t);
+    u3 = test_bias(t);
+    u4 = test_automaton(t);
+tel

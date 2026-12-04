@@ -1,0 +1,66 @@
+open Gyro
+open Gyro_types
+
+node main(t:int) returns (
+    bias:vec3^4;
+    complete:bool^4;
+    remaining:int^4
+)
+var
+    raw1,raw2,raw3,raw4:ivec3;
+    b1,b2,b3,b4:vec3;
+    c1,c2,c3,c4:bool;
+    r1,r2,r3,r4:int;
+    noise:int;
+let
+
+    (* M1 : Gyroscope immobile *)
+    raw1 = {iv_x = 24; iv_y = -18; iv_z = 9};
+
+    (b1,c1,r1) =
+        gyro_calibration_automaton(raw1,false,5,4.0);
+
+
+    (* M2 : Gyroscope avec bruit *)
+    noise = if (t = 0 or t = 3) then -1
+            else if (t = 1 or t = 4) then 1
+            else 0;
+
+    raw2 = {
+        iv_x = 24 + noise;
+        iv_y = -18 - noise;
+        iv_z = 9 + noise
+    };
+
+    (b2,c2,r2) =
+        gyro_calibration_automaton(raw2,false,5,4.0);
+
+
+    (* M3 : Mouvement pendant la calibration *)
+    raw3 = {
+        iv_x = if t = 2 then 80 else 24;
+        iv_y = -18;
+        iv_z = 9
+    };
+
+    (b3,c3,r3) =
+        gyro_calibration_automaton(raw3,false,5,4.0);
+
+
+    (* M4 : Recalibration *)
+    raw4 = {
+        iv_x = if t < 5 then 24 else 30;
+        iv_y = if t < 5 then -18 else -10;
+        iv_z = if t < 5 then 9 else 5
+    };
+
+    (b4,c4,r4) =
+        gyro_calibration_automaton(raw4,t = 5,5,4.0);
+
+
+    (* Recuperation des resultats *)
+    bias = [b1,b2,b3,b4];
+    complete = [c1,c2,c3,c4];
+    remaining = [r1,r2,r3,r4];
+
+tel

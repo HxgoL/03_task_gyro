@@ -1,0 +1,55 @@
+open Gyro
+open Gyro_types
+node main(t : int)
+returns (bias : Gyro_types.vec3^4; complete : bool^4; remaining : int^4)
+var noise : int; r4 : int; r3 : int; r2 : int; r1 : int; c4 : bool;
+    c3 : bool; c2 : bool; c1 : bool; b4 : Gyro_types.vec3;
+    b3 : Gyro_types.vec3; b2 : Gyro_types.vec3; b1 : Gyro_types.vec3;
+    raw4 : Gyro_types.ivec3; raw3 : Gyro_types.ivec3;
+    raw2 : Gyro_types.ivec3; raw1 : Gyro_types.ivec3; v : bool; v_1 : bool;
+    v_2 : bool; v_3 : bool; v_4 : bool; v_5 : bool; v_6 : int; v_7 : int;
+    v_8 : int; v_9 : int; v_10 : bool; v_11 : int; v_12 : bool; v_13 : int;
+    v_14 : bool; v_15 : int; v_16 : bool; v_17 : int; v_18 : bool;
+let
+  remaining = [r1; r2; r3; r4];
+  complete = [c1; c2; c3; c4];
+  bias = [b1; b2; b3; b4];
+  (b4, c4, r4) = Gyro.gyro_calibration_automaton(raw4, v_18, 5, 4.000000);
+  v_18 = (t = 5);
+  raw4 =
+    { Gyro_types.iv_x = 
+      v_13;
+      Gyro_types.iv_y = 
+      v_15;
+      Gyro_types.iv_z = 
+      v_17 };
+  v_17 = if v_16 then 9 else 5;
+  v_16 = (t < 5);
+  v_15 = if v_14 then ~-(18) else ~-(10);
+  v_14 = (t < 5);
+  v_13 = if v_12 then 24 else 30;
+  v_12 = (t < 5);
+  (b3, c3, r3) = Gyro.gyro_calibration_automaton(raw3, false, 5, 4.000000);
+  raw3 =
+    { Gyro_types.iv_x = v_11; Gyro_types.iv_y = ~-(18); Gyro_types.iv_z = 9 };
+  v_11 = if v_10 then 80 else 24;
+  v_10 = (t = 2);
+  (b2, c2, r2) = Gyro.gyro_calibration_automaton(raw2, false, 5, 4.000000);
+  raw2 =
+    { Gyro_types.iv_x = v_7; Gyro_types.iv_y = v_8; Gyro_types.iv_z = v_9 };
+  v_9 = (9 + noise);
+  v_8 = (~-(18) - noise);
+  v_7 = (24 + noise);
+  noise = if v_2 then ~-(1) else v_6;
+  v_6 = if v_5 then 1 else 0;
+  v_5 = (v_3 or v_4);
+  v_4 = (t = 4);
+  v_3 = (t = 1);
+  v_2 = (v or v_1);
+  v_1 = (t = 3);
+  v = (t = 0);
+  (b1, c1, r1) = Gyro.gyro_calibration_automaton(raw1, false, 5, 4.000000);
+  raw1 =
+    { Gyro_types.iv_x = 24; Gyro_types.iv_y = ~-(18); Gyro_types.iv_z = 9 }
+tel
+
