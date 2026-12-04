@@ -62,7 +62,7 @@ let
     m_M = running_mean(x,m_n,mean_old);
 
     s = s_old +. (x -.mean_old) *. (x -. m_M);
-    m_S = sqrt_f(s/.float_of_int_ext(m_n));
+    m_S = if m_n > 1 then sqrt_f(s /. float_of_int_ext(m_n - 1)) else 0.0;
 tel
 
 fun threshold_verif(x:float;movement_threshold:float) returns (b:bool)
