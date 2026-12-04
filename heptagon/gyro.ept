@@ -160,7 +160,7 @@ let
                 vecteur_acc = map<<3>> sumfby(gyro);
                 bias = map<<3>> (/.)(vecteur_acc,float_of_int_ext(m_n[0])^3);
 
-                gyro_zero = if succes then (float_en_vec3(bias)) else gyro_zero_old;
+                gyro_zero = if succes then (float_en_vec3(bias)) else zero_vec3;
                 cal_complete = succes;
                 cycles_remaining = if failure then (calibrating_cycles) else (calibrating_cycles - m_n[0]);
 
