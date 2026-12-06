@@ -13,12 +13,65 @@ open Gyro_types
 (* Reference: ref_gyro_slew_limiter, ref_align_sensor_via_rotation,           *)
 (*            ref_slew_and_align (gyro.c:281-295, boardalignment.c:94-141)    *)
 (* -------------------------------------------------------------------------- *)
+
+node slew_un_axe(raw:int;enabled:bool) returns (raw_accepted:int)
+var
+    L,delta,raw_prec:int;
+    cond:bool;
+let
+    L = slew_limit_lsb;
+    raw_prec = 0 fby raw;
+
+    delta = abs_int(raw - raw_prec);
+    cond = L < delta;
+
+    raw_accepted = if (enabled and cond) then raw_prec else raw;
+tel
+
+node slew_limiter(raw_converted:int^3;b:bool) returns (raw_slewed:int^3)
+let
+    raw_slewed = map<<3>> slew_un_axe(raw_converted,b^3);
+tel
+
+fun float_of_int_vect(v:int^3) returns (rococo:float^3)
+let
+    rococo = [float_of_int_ext(v.x),float_of_int_ext(v.y),float_of_int_ext(v.z)]
+tel
+
+fun vecteur_sans_biais(raw_filtre:int^3;biais:vec3) returns (v_corrected:float^3)
+var
+    biais_float:float^3;
+    raw_filtre_f:float^3;
+let
+    raw_filtre_f = float_of_int_vect(raw_filtre);
+    biais_float = vec3_en_float(biais);
+
+    v_corrected = map<<3>> (-.)(raw_filtre,biais_float);
+tel
+
+fun align(v:float^3;gyro_align:int) returns (vec_f_corrige_aligne:float^3)
+let
+    vec_f_corrige_aligne = if (gyro_align = align_cw0) then ([v[0] *. 1.0, v[1] *. 1.0, v[2] *. 1.0])
+                           else if (gyro_align = align_cw90) then ([v[1] *. 1.0,0.0 -. v[0], v[2] *. 1.0])
+                           else if (gyro_align = align_cw180) then (0.0 -. v[0],0.0 -. v[1], v[2] *. 1.0])
+                           else if (gyro_align = align_cw270) then (0.0 -. v[1], v[0] *. 1.0, v[2] *. 1.0])
+                           else if (gyro_align = align_cw0_flip) then ([v[0] *. 1.0, v[1] *. 1.0, v[2] *. 1.0])
+                           else if (gyro_align = align_cw90_flip) then ([v[1] *. 1.0,0.0 -. v[2], v[1] *. 1.0])
+                           else if (gyro_align = align_cw180_flip) then (v[0] *. 1.0,0.0 -. v[1], 0.0 -. v[2])
+                           else if (gyro_align = align_cw270_flip) then (0.0 -. v[1], v[0] *. 1.0, v[2] *. 1.0])
+                           else (gyro_align = align_default) then ([v[0] *. 1.0, v[2] *. 1.0, 0.0 -. v[1]);
+tel
+
 node slew_and_align(
   raw_xyz              : ivec3;
   gyro_zero            : vec3;
   slew_limiter_enabled : bool;
   gyro_align           : int
 ) returns (aligned_lsb : vec3)
+var
+    raw_converted,raw_slew:int^3;
+    vecteur_aligne,vecteur_corrige:float^3;
+
 let
   (* TODO (Participant 1):
      1. When slew_limiter_enabled is true, clamp any axis where
@@ -26,7 +79,14 @@ let
         (updating prev_raw only on non-glitched samples; init prev_raw = 0).
      2. Subtract calibrated gyro_zero from float_of_int_ext(clamped_raw).
      3. Apply the 8-case 3D board-alignment rotation (CW0..CW270_FLIP). *)
-  aligned_lsb = zero_vec3;
+
+    raw_converted = ivec_to_int(raw_xyz); (* Etape 1: convertir en int *)
+    raw_slew = slew_limiter(raw_converted,slew_limiter_enabled); (* Etape 2: appliquer le filtre *)
+    vecteur_corrige = vecteur_sans_biais(raw_slew,gyro_zero); (* Etape 3: Enlever le biais *)
+    vecteur_aligne = align(vecteur_corrige,gyro_align);
+
+    aligned_lsb = float_en_vec3(vecteur_aligne);
+
 tel
 
 (* -------------------------------------------------------------------------- *)
@@ -87,6 +147,11 @@ tel
 fun convert(raw_xyz:ivec3) returns(o:float^3)
 let
     o = [float_of_int_ext(raw_xyz.iv_x),float_of_int_ext(raw_xyz.iv_y),float_of_int_ext(raw_xyz.iv_z)];
+tel
+
+fun ivec_to_int(raw_xyz:ivec3) returns(o:int^3)
+let
+    o = [raw_xyz.iv_x,raw_xyz.iv_y,raw_xyz.iv_z];
 tel
 
 node sumfby(x:float) returns(s:float)
