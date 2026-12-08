@@ -300,7 +300,10 @@ node task_gyro_sample(
   inp             : gyro_inputs
 ) returns (out : gyro_outputs)
 var
-  prev_time_us : int;
+  prev_time_us,cycles_remaining,cycles_remaining_held,sample_count,pid_update_counter,target_cycles: int;
+
+  gyro_zero,gyro_zero_held,aligned_lsb,aligned_lsb_sshorloge,gyro_adc,downsampled_dps,sample_sum:vec3;
+  data_ready,cal_complete,cal_complete_held,filter_ready,pid_ready:bool;
 let
   (* Keep at least one fby register so heptc always emits _mem / _reset *)
   prev_time_us = 0 fby current_time_us;
@@ -310,16 +313,38 @@ let
      Heptagon sub-clock (`when` / `whenot` / `merge`) with zero-order hold when
      SPI has no fresh sample, and feed the held aligned_lsb into Participant 3
      (`downsample_and_clock`) on every 8 kHz fast-loop tick. *)
-  out = {
-    gyro_adc             = zero_vec3;
-    downsampled_dps      = zero_vec3;
-    sample_sum           = zero_vec3;
-    sample_count         = 0;
-    gyro_zero            = zero_vec3;
-    cycles_remaining     = cfg.calibrating_cycles;
-    calibration_complete = false;
-    pid_update_counter   = 1;
-    filter_ready         = false;
-    pid_ready            = false
-  };
+
+    data_ready = inp.data_ready;
+
+    (gyro_zero,cal_complete,cycles_remaining) = gyro_calibration_automaton(inp.raw_xyz when data_ready,inp.recalibrate_req when data_ready,cfg.calibrating_cycles when data_ready,cfg.movement_threshold when data_ready);
+
+
+    aligned_lsb_sshorloge = merge cal_complete
+                    (true -> slew_and_align((inp.raw_xyz when data_ready) when cal_complete, gyro_zero when cal_complete,(cfg.slew_limiter_enabled when data_ready) when cal_complete, (cfg.gyro_align when data_ready) when cal_complete))
+                    (false -> zero_vec3);
+
+    aligned_lsb = merge data_ready
+                    (true -> aligned_lsb_sshorloge)
+                    (false -> (zero_vec3 fby aligned_lsb) whenot data_ready);
+
+    target_cycles = if cfg.calibrating_cycles > 1 then cfg.calibrating_cycles else 1;
+
+    (gyro_zero_held,cal_complete_held ,cycles_remaining_held) = merge data_ready
+                    (true -> (gyro_zero,cal_complete,cycles_remaining))
+                    (false -> ((zero_vec3 fby gyro_zero_held) whenot data_ready,(false fby cal_complete_held) whenot data_ready,(target_cycles fby cycles_remaining_held) whenot data_ready));
+    (gyro_adc,downsampled_dps,sample_sum,sample_count,pid_update_counter,filter_ready,pid_ready) = downsample_and_clock(aligned_lsb,cfg.gyro_scale,cfg.downsample_filter_enabled,cfg.lpf2_k,cfg.active_pid_loop_denom);
+
+
+    out = {
+        gyro_adc             = gyro_adc;
+        downsampled_dps      = downsampled_dps;
+        sample_sum           = sample_sum;
+        sample_count         = sample_count;
+        gyro_zero            = gyro_zero_held;
+        cycles_remaining     = target_cycles;
+        calibration_complete = cal_complete_held;
+        pid_update_counter   = pid_update_counter;
+        filter_ready         = filter_ready;
+        pid_ready            = pid_ready
+    };
 tel
