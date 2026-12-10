@@ -43,16 +43,17 @@ tel
 
 node slew_un_axe(raw:int;enabled:bool) returns (raw_accepted:int)
 var
-    lim,delta,raw_prec:int;
+    lim,delta,raw_prec,raw_mem:int;
     cond:bool;
 let
     lim = slew_limit_lsb;
-    raw_prec = 0 fby raw_accepted;
+    raw_prec = 0 fby raw_mem;
 
     delta = abs_int(raw - raw_prec);
     cond = lim < delta;
 
     raw_accepted = if (enabled and cond) then raw_prec else raw;
+    raw_mem = if (enabled and (not cond)) then raw else raw_prec;
 tel
 
 node slew_limiter(raw_converted:int^3;b:bool) returns (raw_slewed:int^3)
@@ -140,6 +141,9 @@ var
     mean_old:float;
     s_old:float;
     s:float;
+    variance:float;
+
+    valid_n, valid_variance : bool;
 
 let
     (* enregistrement des val précédentes *)
@@ -150,7 +154,18 @@ let
     m_M = running_mean(x,m_n,mean_old);
 
     s = s_old +. (x -.mean_old) *. (x -. m_M);
-    m_S = if m_n > 1 then sqrt_f(s /. float_of_int_ext(m_n - 1)) else 0.0;
+
+    valid_n = (m_n > 1);
+    valid_variance = (variance >. 0.0);
+
+    variance = merge valid_n
+                (true -> (s when valid_n) /. float_of_int_ext((m_n when valid_n) - 1))
+                (false -> 0.0);
+
+    m_S = merge valid_variance
+            (true -> sqrt_f(variance when valid_variance))
+            (false -> 0.0);
+
 tel
 
 fun threshold_verif(x:float;movement_threshold:float) returns (b:bool)
@@ -213,6 +228,7 @@ let
                 succes,failure,last_cycle,mvt_detected:bool;
                 bias,vecteur_acc:float^3;
                 gyro:float^3;
+                target_cycles:int;
             do
                 gyro = convert(raw_xyz);
                 (m_n, m_M, m_S) = map<<3>> welford(gyro);
@@ -220,7 +236,9 @@ let
                 valid_threshold_xyz = map<<3>> threshold_verif(m_S,movement_threshold^3);
                 stable = valid_threshold_xyz[0] and valid_threshold_xyz[1] and valid_threshold_xyz[2];
 
-                last_cycle = m_n[0] >= calibrating_cycles;
+                target_cycles = if calibrating_cycles > 1 then calibrating_cycles else 1;
+
+                last_cycle = m_n[0] >= target_cycles;
                 mvt_detected = (not stable) and (movement_threshold >. 0.0);
 
                 succes = last_cycle and (not mvt_detected);
@@ -231,9 +249,10 @@ let
 
                 gyro_zero = if succes then (float_en_vec3(bias)) else zero_vec3;
                 cal_complete = succes;
-                cycles_remaining = if failure then (calibrating_cycles) else (calibrating_cycles - m_n[0]);
+                cycles_remaining = if failure then target_cycles else (target_cycles - m_n[0]);
 
             until succes then StCalibrated | failure then StCalibrating
+            unless recalibrate_req then StCalibrating
         state StCalibrated
             do
                 gyro_zero = gyro_zero_old;
@@ -431,7 +450,7 @@ let
         sample_sum           = sample_sum;
         sample_count         = sample_count;
         gyro_zero            = gyro_zero_held;
-        cycles_remaining     = target_cycles;
+        cycles_remaining = cycles_remaining_held;
         calibration_complete = cal_complete_held;
         pid_update_counter   = pid_update_counter;
         filter_ready         = filter_ready;
