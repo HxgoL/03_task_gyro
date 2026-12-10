@@ -1,0 +1,550 @@
+open Gyro_ext
+open Gyro_types
+type st = St_StCalibrating|St_StCalibrated
+const zero_float3 = [0.000000, 0.000000, 0.000000]
+node vec3_en_float(v : Gyro_types.vec3) returns (o : float^3)
+let
+  o = [v.Gyro_types.v_x; v.Gyro_types.v_y; v.Gyro_types.v_z]
+tel
+
+node float_en_vec3(v : float^3) returns (o : Gyro_types.vec3)
+var v_5 : float; v_6 : float; v_7 : float;
+let
+  o = { Gyro_types.v_x = v_5; Gyro_types.v_y = v_6; Gyro_types.v_z = v_7 };
+  v_7 = v[2];
+  v_6 = v[1];
+  v_5 = v[0]
+tel
+
+node convert(raw_xyz : Gyro_types.ivec3) returns (o : float^3)
+var v : float; v_8 : float; v_9 : float;
+let
+  o = [v; v_8; v_9];
+  v_9 = Gyro_ext.float_of_int_ext(raw_xyz.Gyro_types.iv_z);
+  v_8 = Gyro_ext.float_of_int_ext(raw_xyz.Gyro_types.iv_y);
+  v = Gyro_ext.float_of_int_ext(raw_xyz.Gyro_types.iv_x)
+tel
+
+node ivec_to_int(raw_xyz : Gyro_types.ivec3) returns (o : int^3)
+let
+  o =
+    [raw_xyz.Gyro_types.iv_x; raw_xyz.Gyro_types.iv_y;
+      raw_xyz.Gyro_types.iv_z]
+tel
+
+node slew_un_axe(raw : int; enabled : bool) returns (raw_accepted : int)
+var cond : bool; raw_prec : int; delta : int; lim : int; v : int;
+    v_10 : bool;
+let
+  raw_accepted = if v_10 then raw_prec else raw;
+  v_10 = (enabled & cond);
+  cond = (lim < delta);
+  delta = Gyro_ext.abs_int(v);
+  v = (raw - raw_prec);
+  raw_prec = 0 fby raw_accepted;
+  lim = Gyro_types.slew_limit_lsb
+tel
+
+node slew_limiter(raw_converted : int^3; b : bool)
+returns (raw_slewed : int^3)
+var v : bool^3;
+let
+  raw_slewed = (map (slew_un_axe())<<3>>)(())(raw_converted, v);
+  v = b^3
+tel
+
+node float_of_int_vect(v : int^3) returns (rococo : float^3)
+var v_11 : int; v_12 : float; v_13 : int; v_14 : float; v_15 : int;
+    v_16 : float;
+let
+  rococo = [v_12; v_14; v_16];
+  v_16 = Gyro_ext.float_of_int_ext(v_15);
+  v_15 = v[2];
+  v_14 = Gyro_ext.float_of_int_ext(v_13);
+  v_13 = v[1];
+  v_12 = Gyro_ext.float_of_int_ext(v_11);
+  v_11 = v[0]
+tel
+
+node vecteur_sans_biais(raw_filtre : int^3; biais : Gyro_types.vec3)
+returns (v_corrected : float^3)
+var raw_filtre_f : float^3; biais_float : float^3;
+let
+  v_corrected = (map ((-.)())<<3>>)(())(raw_filtre_f, biais_float);
+  biais_float = vec3_en_float(biais);
+  raw_filtre_f = float_of_int_vect(raw_filtre)
+tel
+
+node align(v : float^3; gyro_align : int)
+returns (vec_f_corrige_aligne : float^3)
+var v_17 : bool; v_18 : float; v_19 : float; v_20 : float; v_21 : float^3;
+    v_22 : bool; v_23 : float; v_24 : float; v_25 : float; v_26 : float;
+    v_27 : float^3; v_28 : bool; v_29 : float; v_30 : float; v_31 : float;
+    v_32 : float; v_33 : float; v_34 : float^3; v_35 : bool; v_36 : float;
+    v_37 : float; v_38 : float; v_39 : float; v_40 : float^3; v_41 : bool;
+    v_42 : float; v_43 : float; v_44 : float; v_45 : float; v_46 : float;
+    v_47 : float^3; v_48 : bool; v_49 : float; v_50 : float; v_51 : float;
+    v_52 : float; v_53 : float^3; v_54 : bool; v_55 : float; v_56 : float;
+    v_57 : float; v_58 : float; v_59 : float; v_60 : float^3; v_61 : bool;
+    v_62 : float; v_63 : float; v_64 : float; v_65 : float; v_66 : float;
+    v_67 : float; v_68 : float^3; v_69 : float^3; v_70 : float^3;
+    v_71 : float^3; v_72 : float^3; v_73 : float^3; v_74 : float^3;
+    v_75 : float^3;
+let
+  vec_f_corrige_aligne = if v_17 then v_21 else v_75;
+  v_75 = if v_22 then v_27 else v_74;
+  v_74 = if v_28 then v_34 else v_73;
+  v_73 = if v_35 then v_40 else v_72;
+  v_72 = if v_41 then v_47 else v_71;
+  v_71 = if v_48 then v_53 else v_70;
+  v_70 = if v_54 then v_60 else v_69;
+  v_69 = if v_61 then v_68 else v;
+  v_68 = [v_63; v_65; v_67];
+  v_67 = (0.000000 -. v_66);
+  v_66 = v[2];
+  v_65 = (0.000000 -. v_64);
+  v_64 = v[0];
+  v_63 = (0.000000 -. v_62);
+  v_62 = v[1];
+  v_61 = (gyro_align = Gyro_types.align_cw270_flip);
+  v_60 = [v_55; v_57; v_59];
+  v_59 = (0.000000 -. v_58);
+  v_58 = v[2];
+  v_57 = (0.000000 -. v_56);
+  v_56 = v[1];
+  v_55 = v[0];
+  v_54 = (gyro_align = Gyro_types.align_cw180_flip);
+  v_53 = [v_49; v_50; v_52];
+  v_52 = (0.000000 -. v_51);
+  v_51 = v[2];
+  v_50 = v[0];
+  v_49 = v[1];
+  v_48 = (gyro_align = Gyro_types.align_cw90_flip);
+  v_47 = [v_43; v_44; v_46];
+  v_46 = (0.000000 -. v_45);
+  v_45 = v[2];
+  v_44 = v[1];
+  v_43 = (0.000000 -. v_42);
+  v_42 = v[0];
+  v_41 = (gyro_align = Gyro_types.align_cw0_flip);
+  v_40 = [v_37; v_38; v_39];
+  v_39 = v[2];
+  v_38 = v[0];
+  v_37 = (0.000000 -. v_36);
+  v_36 = v[1];
+  v_35 = (gyro_align = Gyro_types.align_cw270);
+  v_34 = [v_30; v_32; v_33];
+  v_33 = v[2];
+  v_32 = (0.000000 -. v_31);
+  v_31 = v[1];
+  v_30 = (0.000000 -. v_29);
+  v_29 = v[0];
+  v_28 = (gyro_align = Gyro_types.align_cw180);
+  v_27 = [v_23; v_25; v_26];
+  v_26 = v[2];
+  v_25 = (0.000000 -. v_24);
+  v_24 = v[0];
+  v_23 = v[1];
+  v_22 = (gyro_align = Gyro_types.align_cw90);
+  v_21 = [v_18; v_19; v_20];
+  v_20 = v[2];
+  v_19 = v[1];
+  v_18 = v[0];
+  v_17 = (gyro_align = Gyro_types.align_cw0)
+tel
+
+node slew_and_align(raw_xyz : Gyro_types.ivec3; gyro_zero : Gyro_types.vec3;
+                     slew_limiter_enabled : bool; gyro_align : int)
+returns (aligned_lsb : Gyro_types.vec3)
+var vecteur_corrige : float^3; vecteur_aligne : float^3; raw_slew : int^3;
+    raw_converted : int^3;
+let
+  aligned_lsb = float_en_vec3(vecteur_aligne);
+  vecteur_aligne = align(vecteur_corrige, gyro_align);
+  vecteur_corrige = vecteur_sans_biais(raw_slew, gyro_zero);
+  raw_slew = slew_limiter(raw_converted, slew_limiter_enabled);
+  raw_converted = ivec_to_int(raw_xyz)
+tel
+
+node nb_mesures returns (m_n : int)
+var v : int;
+let
+  m_n = 1 fby v;
+  v = (m_n + 1)
+tel
+
+node running_mean(x : float; n : int; mean_old : float)
+returns (mean_new : float)
+var v : float; v_76 : float; v_77 : float;
+let
+  mean_new = (mean_old +. v_77);
+  v_77 = (v /. v_76);
+  v_76 = Gyro_ext.float_of_int_ext(n);
+  v = (x -. mean_old)
+tel
+
+node welford(x : float) returns (m_n : int; m_M : float; m_S : float)
+var s : float; s_old : float; mean_old : float; v : float; v_78 : float;
+    v_79 : float; v_80 : bool; v_81 : int; v_82 : float; v_83 : float;
+    v_84 : float;
+let
+  m_S = if v_80 then v_84 else 0.000000;
+  v_84 = Gyro_ext.sqrt_f(v_83);
+  v_83 = (s /. v_82);
+  v_82 = Gyro_ext.float_of_int_ext(v_81);
+  v_81 = (m_n - 1);
+  v_80 = (m_n > 1);
+  s = (s_old +. v_79);
+  v_79 = (v *. v_78);
+  v_78 = (x -. m_M);
+  v = (x -. mean_old);
+  m_M = running_mean(x, m_n, mean_old);
+  m_n = nb_mesures();
+  s_old = 0.000000 fby s;
+  mean_old = 0.000000 fby m_M
+tel
+
+node threshold_verif(x : float; movement_threshold : float)
+returns (b : bool)
+let
+  b = (x <=. movement_threshold)
+tel
+
+node sumfby(x : float) returns (s : float)
+var v : float;
+let
+  s = (v +. x);
+  v = 0.000000 fby s
+tel
+
+node sumfby_vec3(v : Gyro_types.vec3) returns (o : Gyro_types.vec3)
+var v_85 : float; v_86 : float; v_87 : float;
+let
+  o = { Gyro_types.v_x = v_85; Gyro_types.v_y = v_86; Gyro_types.v_z = v_87 };
+  v_87 = sumfby(v.Gyro_types.v_z);
+  v_86 = sumfby(v.Gyro_types.v_y);
+  v_85 = sumfby(v.Gyro_types.v_x)
+tel
+
+node div_vec3_par_float(v : Gyro_types.vec3; f : float)
+returns (o : Gyro_types.vec3)
+var v_88 : float; v_89 : float; v_90 : float;
+let
+  o = { Gyro_types.v_x = v_88; Gyro_types.v_y = v_89; Gyro_types.v_z = v_90 };
+  v_90 = (v.Gyro_types.v_z /. f);
+  v_89 = (v.Gyro_types.v_y /. f);
+  v_88 = (v.Gyro_types.v_x /. f)
+tel
+
+node gyro_calibration_automaton(raw_xyz : Gyro_types.ivec3;
+                                 recalibrate_req : bool;
+                                 calibrating_cycles : int;
+                                 movement_threshold : float)
+returns (gyro_zero : Gyro_types.vec3; cal_complete : bool;
+          cycles_remaining : int)
+var gyro_zero_old : Gyro_types.vec3; pnr : bool; nr : bool; r : bool;
+    ns : st; s : st; ck_1 : st; gyro_zero_St_StCalibrating : Gyro_types.vec3;
+    cal_complete_St_StCalibrating : bool;
+    cycles_remaining_St_StCalibrating : int; ns_St_StCalibrating : st;
+    nr_St_StCalibrating : bool; gyro_zero_St_StCalibrated : Gyro_types.vec3;
+    cal_complete_St_StCalibrated : bool;
+    cycles_remaining_St_StCalibrated : int; ns_St_StCalibrated : st;
+    nr_St_StCalibrated : bool; gyro : float^3; vecteur_acc : float^3;
+    bias : float^3; mvt_detected : bool; last_cycle : bool; failure : bool;
+    succes : bool; stable : bool; m_S : float^3; m_M : float^3; m_n : 
+    int^3; valid_threshold_xyz : bool^3; r_1 : bool; r_2 : bool; v_91 : st;
+    v_92 : bool; v_93 : float^3; v_94 : bool; v_95 : bool; v_96 : bool;
+    v_97 : bool; v_98 : int; v_99 : bool; v_100 : bool; v_101 : bool;
+    v_102 : int; v_103 : float; v_104 : float^3; v_105 : Gyro_types.vec3;
+    v_106 : int; v_107 : int; ck : st; s_St_StCalibrating : st;
+    r_St_StCalibrating : bool; s_St_StCalibrated : st;
+    r_St_StCalibrated : bool;
+let
+  pnr = false fby nr;
+  ck_1 = s;
+  cycles_remaining_St_StCalibrating =
+    if failure
+    then (calibrating_cycles when St_StCalibrating(ck_1))
+    else v_107;
+  v_107 = ((calibrating_cycles when St_StCalibrating(ck_1)) - v_106);
+  v_106 = m_n[0];
+  cal_complete_St_StCalibrating = succes;
+  gyro_zero_St_StCalibrating = if succes then v_105 else Gyro_types.zero_vec3;
+  v_105 = float_en_vec3(bias);
+  bias = (map ((/.)())<<3>>)(())(vecteur_acc, v_104);
+  v_104 = v_103^3;
+  v_103 = Gyro_ext.float_of_int_ext(v_102);
+  v_102 = m_n[0];
+  vecteur_acc = (map (sumfby())<<3>>)(())(gyro) every r_2;
+  failure = (last_cycle & mvt_detected);
+  succes = (last_cycle & v_101);
+  v_101 = not(mvt_detected);
+  mvt_detected = (v_99 & v_100);
+  v_100 = ((movement_threshold when St_StCalibrating(ck_1)) >. 0.000000);
+  v_99 = not(stable);
+  last_cycle = (v_98 >= (calibrating_cycles when St_StCalibrating(ck_1)));
+  v_98 = m_n[0];
+  stable = (v_96 & v_97);
+  v_97 = valid_threshold_xyz[2];
+  v_96 = (v_94 & v_95);
+  v_95 = valid_threshold_xyz[1];
+  v_94 = valid_threshold_xyz[0];
+  valid_threshold_xyz = (map (threshold_verif())<<3>>)(())(m_S, v_93);
+  v_93 = (movement_threshold when St_StCalibrating(ck_1))^3;
+  (m_n, m_M, m_S) = (map (welford())<<3>>)(())(gyro) every r_1;
+  gyro = convert((raw_xyz when St_StCalibrating(ck_1)));
+  nr_St_StCalibrating = if succes then true else v_92;
+  ns_St_StCalibrating = if succes then St_StCalibrated else v_91;
+  v_92 = if failure then true else false;
+  v_91 = if failure then St_StCalibrating else St_StCalibrating;
+  r_1 = (r when St_StCalibrating(ck_1));
+  r_2 = (r when St_StCalibrating(ck_1));
+  cycles_remaining_St_StCalibrated = 0;
+  cal_complete_St_StCalibrated = true;
+  gyro_zero_St_StCalibrated = (gyro_zero_old when St_StCalibrated(ck_1));
+  nr_St_StCalibrated = false;
+  ns_St_StCalibrated = St_StCalibrated;
+  gyro_zero =
+    merge ck_1
+      (St_StCalibrated -> gyro_zero_St_StCalibrated)
+      (St_StCalibrating -> gyro_zero_St_StCalibrating);
+  cal_complete =
+    merge ck_1
+      (St_StCalibrated -> cal_complete_St_StCalibrated)
+      (St_StCalibrating -> cal_complete_St_StCalibrating);
+  cycles_remaining =
+    merge ck_1
+      (St_StCalibrated -> cycles_remaining_St_StCalibrated)
+      (St_StCalibrating -> cycles_remaining_St_StCalibrating);
+  ns =
+    merge ck_1
+      (St_StCalibrated -> ns_St_StCalibrated)
+      (St_StCalibrating -> ns_St_StCalibrating);
+  nr =
+    merge ck_1
+      (St_StCalibrated -> nr_St_StCalibrated)
+      (St_StCalibrating -> nr_St_StCalibrating);
+  ck = St_StCalibrating fby ns;
+  r_St_StCalibrating = (pnr when St_StCalibrating(ck));
+  s_St_StCalibrating = St_StCalibrating;
+  r_St_StCalibrated =
+    if (recalibrate_req when St_StCalibrated(ck))
+    then true
+    else (pnr when St_StCalibrated(ck));
+  s_St_StCalibrated =
+    if (recalibrate_req when St_StCalibrated(ck))
+    then St_StCalibrating
+    else St_StCalibrated;
+  s =
+    merge ck
+      (St_StCalibrated -> s_St_StCalibrated)
+      (St_StCalibrating -> s_St_StCalibrating);
+  r =
+    merge ck
+      (St_StCalibrated -> r_St_StCalibrated)
+      (St_StCalibrating -> r_St_StCalibrating);
+  gyro_zero_old = Gyro_types.zero_vec3 fby gyro_zero
+tel
+
+node conv_LSB_dseconde(aligned_lsb : Gyro_types.vec3; gyro_scale : float)
+returns (gyro_adc : Gyro_types.vec3)
+var v : float; v_108 : float; v_109 : float;
+let
+  gyro_adc =
+    { Gyro_types.v_x = v; Gyro_types.v_y = v_108; Gyro_types.v_z = v_109 };
+  v_109 = (aligned_lsb.Gyro_types.v_z *. gyro_scale);
+  v_108 = (aligned_lsb.Gyro_types.v_y *. gyro_scale);
+  v = (aligned_lsb.Gyro_types.v_x *. gyro_scale)
+tel
+
+node clock_divider(active_pid_loop_denom : int)
+returns (filter_ready : bool; pid_ready : bool; pid_update_counter : int)
+var previous_counter : int; denom : int; v : bool; v_110 : int; v_111 : bool;
+    v_112 : int; v_113 : int; v_114 : int; v_115 : int;
+let
+  pid_ready = (v_114 = v_115);
+  v_115 = (denom / 2);
+  v_114 = (pid_update_counter % denom);
+  filter_ready = (v_113 = 0);
+  v_113 = (pid_update_counter % denom);
+  pid_update_counter = if v_111 then 1 else v_112;
+  v_112 = (previous_counter + 1);
+  v_111 = (v_110 = 0);
+  v_110 = (previous_counter % denom);
+  previous_counter = 0 fby pid_update_counter;
+  denom = if v then 1 else active_pid_loop_denom;
+  v = (active_pid_loop_denom < 1)
+tel
+
+node pt1_filter_1d(coordonees : float; coef : float)
+returns (coordonees_filtres : float)
+var coordonees_filtres_old : float; v : float; v_116 : float;
+let
+  coordonees_filtres = (coordonees_filtres_old +. v_116);
+  v_116 = (coef *. v);
+  v = (coordonees -. coordonees_filtres_old);
+  coordonees_filtres_old = 0.000000 fby coordonees_filtres
+tel
+
+node pt1_filter(gyro_adc_float : float^3; lpf2_k : float)
+returns (downsampled_dps_float : float^3)
+var v : float^3;
+let
+  downsampled_dps_float = (map (pt1_filter_1d())<<3>>)(())(gyro_adc_float, v);
+  v = lpf2_k^3
+tel
+
+node somme(gyro_adc_float_1D : float) returns (acc_gyro_adc_float_1D : float)
+var v : float;
+let
+  acc_gyro_adc_float_1D = (v +. gyro_adc_float_1D);
+  v = 0.000000 fby acc_gyro_adc_float_1D
+tel
+
+node boxcar_filter(gyro_adc_float : float^3; previous_sum : float^3;
+                    previous_count : int; was_filter_ready : bool)
+returns (candidate : float^3; sample_sum_float : float^3; sample_count : int)
+var base_count : int; base_sum : float^3; v : float; v_117 : float^3;
+let
+  candidate = (map ((/.)())<<3>>)(())(sample_sum_float, v_117);
+  v_117 = v^3;
+  v = Gyro_ext.float_of_int_ext(sample_count);
+  sample_count = (base_count + 1);
+  sample_sum_float = (map ((+.)())<<3>>)(())(base_sum, gyro_adc_float);
+  base_count = if was_filter_ready then 0 else previous_count;
+  base_sum = if was_filter_ready then zero_float3 else previous_sum
+tel
+
+node filter_selection(gyro_adc_float : float^3;
+                       downsample_filter_enabled : bool; lpf2_k : float;
+                       filter_ready : bool)
+returns (candidate : float^3; sample_sum_float : float^3; sample_count : int)
+var was_filter_ready : bool; previous_count : int; previous_sum : float^3;
+    ck : bool; candidate_true : float^3; sample_sum_float_true : float^3;
+    sample_count_true : int; candidate_false : float^3;
+    sample_sum_float_false : float^3; sample_count_false : int;
+let
+  ck = downsample_filter_enabled;
+  sample_count_true = 0;
+  sample_sum_float_true = (candidate when true(ck));
+  candidate_true =
+    pt1_filter((gyro_adc_float when true(ck)), (lpf2_k when true(ck)));
+  (candidate_false, sample_sum_float_false, sample_count_false) =
+    boxcar_filter
+    ((gyro_adc_float when false(ck)), (previous_sum when false(ck)),
+      (previous_count when false(ck)), (was_filter_ready when false(ck)));
+  candidate = merge ck (false -> candidate_false)(true -> candidate_true);
+  sample_sum_float =
+    merge ck (false -> sample_sum_float_false)(true -> sample_sum_float_true);
+  sample_count =
+    merge ck (false -> sample_count_false)(true -> sample_count_true);
+  was_filter_ready = false fby filter_ready;
+  previous_count = 0 fby sample_count;
+  previous_sum = zero_float3 fby sample_sum_float
+tel
+
+node downsample_and_clock(aligned_lsb : Gyro_types.vec3; gyro_scale : float;
+                           downsample_filter_enabled : bool; lpf2_k : float;
+                           active_pid_loop_denom : int)
+returns (gyro_adc : Gyro_types.vec3; downsampled_dps : Gyro_types.vec3;
+          sample_sum : Gyro_types.vec3; sample_count : int;
+          pid_update_counter : int; filter_ready : bool; pid_ready : bool)
+var sample_sum_float : float^3; downsampled_dps_float : float^3;
+    candidate : float^3; gyro_adc_float : float^3; v_118 : float^3;
+let
+  sample_sum = float_en_vec3(sample_sum_float);
+  downsampled_dps = float_en_vec3(downsampled_dps_float);
+  downsampled_dps_float = if filter_ready then candidate else v_118;
+  v_118 = zero_float3 fby downsampled_dps_float;
+  (candidate, sample_sum_float, sample_count) =
+    filter_selection
+    (gyro_adc_float, downsample_filter_enabled, lpf2_k, filter_ready);
+  (filter_ready, pid_ready, pid_update_counter) =
+    clock_divider(active_pid_loop_denom);
+  gyro_adc_float = vec3_en_float(gyro_adc);
+  gyro_adc = conv_LSB_dseconde(aligned_lsb, gyro_scale)
+tel
+
+node task_gyro_sample(current_time_us : int; cfg : Gyro_types.gyro_config;
+                       inp : Gyro_types.gyro_inputs)
+returns (out : Gyro_types.gyro_outputs)
+var pid_ready : bool; filter_ready : bool; cal_complete_held : bool;
+    cal_complete : bool; data_ready : bool; sample_sum : Gyro_types.vec3;
+    downsampled_dps : Gyro_types.vec3; gyro_adc : Gyro_types.vec3;
+    aligned_lsb_sshorloge : Gyro_types.vec3; aligned_lsb : Gyro_types.vec3;
+    gyro_zero_held : Gyro_types.vec3; gyro_zero : Gyro_types.vec3;
+    target_cycles : int; pid_update_counter : int; sample_count : int;
+    cycles_remaining_held : int; cycles_remaining : int; prev_time_us : int;
+    v : Gyro_types.vec3; v_119 : Gyro_types.vec3; v_120 : bool;
+    v_121 : Gyro_types.vec3; v_122 : bool; v_123 : bool; v_124 : int;
+    v_125 : int;
+let
+  out =
+    { Gyro_types.gyro_adc = 
+      gyro_adc;
+      Gyro_types.downsampled_dps = 
+      downsampled_dps;
+      Gyro_types.sample_sum = 
+      sample_sum;
+      Gyro_types.sample_count = 
+      sample_count;
+      Gyro_types.gyro_zero = 
+      gyro_zero_held;
+      Gyro_types.cycles_remaining = 
+      target_cycles;
+      Gyro_types.calibration_complete = 
+      cal_complete_held;
+      Gyro_types.pid_update_counter = 
+      pid_update_counter;
+      Gyro_types.filter_ready = 
+      filter_ready;
+      Gyro_types.pid_ready = 
+      pid_ready };
+  (gyro_adc, downsampled_dps, sample_sum, sample_count, pid_update_counter,
+    filter_ready, pid_ready) =
+    downsample_and_clock
+    (aligned_lsb, cfg.Gyro_types.gyro_scale,
+      cfg.Gyro_types.downsample_filter_enabled, cfg.Gyro_types.lpf2_k,
+      cfg.Gyro_types.active_pid_loop_denom);
+  cycles_remaining_held =
+    merge data_ready
+      (true -> cycles_remaining)(false -> (v_125 when false(data_ready)));
+  cal_complete_held =
+    merge data_ready
+      (true -> cal_complete)(false -> (v_122 when false(data_ready)));
+  gyro_zero_held =
+    merge data_ready
+      (true -> gyro_zero)(false -> (v_121 when false(data_ready)));
+  v_125 = if v_123 then target_cycles else v_124;
+  v_124 = pre cycles_remaining_held;
+  v_123 = true fby false;
+  v_122 = false fby cal_complete_held;
+  v_121 = Gyro_types.zero_vec3 fby gyro_zero_held;
+  target_cycles = if v_120 then cfg.Gyro_types.calibrating_cycles else 1;
+  v_120 = (cfg.Gyro_types.calibrating_cycles > 1);
+  aligned_lsb =
+    merge data_ready
+      (true -> aligned_lsb_sshorloge)
+      (false -> (v_119 when false(data_ready)));
+  v_119 = Gyro_types.zero_vec3 fby aligned_lsb;
+  aligned_lsb_sshorloge =
+    merge cal_complete (true -> v)(false -> Gyro_types.zero_vec3);
+  v =
+    slew_and_align
+    (((inp.Gyro_types.raw_xyz when true(data_ready)) when true(cal_complete)),
+      (gyro_zero when true(cal_complete)),
+      ((cfg.Gyro_types.slew_limiter_enabled when true(data_ready))
+        when true(cal_complete)),
+      ((cfg.Gyro_types.gyro_align when true(data_ready))
+        when true(cal_complete)))
+      ;
+  (gyro_zero, cal_complete, cycles_remaining) =
+    gyro_calibration_automaton
+    ((inp.Gyro_types.raw_xyz when true(data_ready)),
+      (inp.Gyro_types.recalibrate_req when true(data_ready)),
+      (cfg.Gyro_types.calibrating_cycles when true(data_ready)),
+      (cfg.Gyro_types.movement_threshold when true(data_ready)));
+  data_ready = inp.Gyro_types.data_ready;
+  prev_time_us = 0 fby current_time_us
+tel
+
