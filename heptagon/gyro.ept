@@ -249,6 +249,25 @@ tel
 (* Reference: ref_task_gyro_sample steps 2-4 (gyro.c:441-466, core.c:1480-1501*)
 (*            and gyro_filter_impl.c:35-44, 94)                               *)
 (* -------------------------------------------------------------------------- *)
+
+fun conv_LSB_dseconde(aligned_lsb:vec3;gyro_scale:float) returns (gyro_adc:vec3)
+let
+    gyro_adc = {v_x = aligned_lsb.v_x *. gyro_scale; v_y = aligned_lsb.v_y *. gyro_scale; v_z = aligned_lsb.v_z *. gyro_scale}
+tel
+
+node clock_divider(active_pid_loop_denom:int) returns (filter_ready:bool;pid_ready:bool;pid_update_counter:int)
+var
+    denom,previous_counter:int;
+let
+    denom = if active_pid_loop_denom < 1 then 1 else active_pid_loop_denom;
+
+    previous_counter = 0 fby pid_update_counter;
+    pid_update_counter = if (previous_counter % denom = 0) then 1 else previous_counter + 1;
+
+    filter_ready = pid_update_counter % denom = 0;
+    pid_ready = pid_update_counter % denom = denom/2;
+tel
+
 node downsample_and_clock(
   aligned_lsb               : vec3;
   gyro_scale                : float;
@@ -272,7 +291,7 @@ let
      3. Update PT1 lowpass2 (when downsample_filter_enabled) or boxcar
         sample_sum / sample_count (resetting after filter_ready ticks!), and
         latch downsampled_dps on filter_ready ticks. *)
-  gyro_adc           = zero_vec3;
+  gyro_adc           = conv_LSB_dseconde(aligned_lsb);
   downsampled_dps    = zero_vec3;
   sample_sum         = zero_vec3;
   sample_count       = 0;
