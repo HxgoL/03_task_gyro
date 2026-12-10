@@ -421,9 +421,10 @@ let
      (`downsample_and_clock`) on every 8 kHz fast-loop tick. *)
 
     data_ready = inp.data_ready; (* Etape 0: Extraction et defintion horloge *)
+    target_cycles = if cfg.calibrating_cycles > 1 then cfg.calibrating_cycles else 1;
 
     (* Etape 1: intégration tache 2 avec horloge data_ready *)
-    (gyro_zero,cal_complete,cycles_remaining) = gyro_calibration_automaton(inp.raw_xyz when data_ready,inp.recalibrate_req when data_ready,cfg.calibrating_cycles when data_ready,cfg.movement_threshold when data_ready);
+    (gyro_zero,cal_complete,cycles_remaining) = gyro_calibration_automaton(inp.raw_xyz when data_ready,inp.recalibrate_req when data_ready,target_cycles when data_ready,cfg.movement_threshold when data_ready);
 
     (* Etape 2: Integration tache 1 dans les sous horloges *)
     aligned_lsb_sshorloge = merge cal_complete
@@ -433,8 +434,6 @@ let
     aligned_lsb = merge data_ready
                     (true -> aligned_lsb_sshorloge)
                     (false -> (zero_vec3 fby aligned_lsb) whenot data_ready);
-
-    target_cycles = if cfg.calibrating_cycles > 1 then cfg.calibrating_cycles else 1;
 
     (gyro_zero_held,cal_complete_held ,cycles_remaining_held) = merge data_ready
                     (true -> (gyro_zero,cal_complete,cycles_remaining))
