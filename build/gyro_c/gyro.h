@@ -1,6 +1,6 @@
-/* --- Generated the 10/12/2026 at 15:16 --- */
-/* --- heptagon compiler, version 1.05.00 (compiled mon. sep. 15 10:34:12 CET 2025) --- */
-/* --- Command line: /home/poopy/.opam/heptagon-4.13/bin/heptc -I /media/sf_SystemesAvances/projets/03_task_gyro/build -I /media/sf_SystemesAvances/projets/03_task_gyro/heptagon -target c /media/sf_SystemesAvances/projets/03_task_gyro/heptagon/gyro.ept --- */
+/* --- Generated the 11/12/2026 at 6:11 --- */
+/* --- heptagon compiler, version 1.05.00 (compiled wed. dec. 9 15:54:50 CET 2026) --- */
+/* --- Command line: /home/lubin/.opam/default/bin/heptc -I /home/lubin/Documents/03_task_gyro/build -I /home/lubin/Documents/03_task_gyro/heptagon -target c /home/lubin/Documents/03_task_gyro/heptagon/gyro.ept --- */
 
 #ifndef GYRO_H
 #define GYRO_H
@@ -33,6 +33,40 @@ typedef struct Gyro__ivec_to_int_out {
 
 void Gyro__ivec_to_int_step(Gyro_types__ivec3 raw_xyz,
                             Gyro__ivec_to_int_out* _out);
+
+typedef struct Gyro__at_least_one_out {
+  int y;
+} Gyro__at_least_one_out;
+
+void Gyro__at_least_one_step(int n, Gyro__at_least_one_out* _out);
+
+typedef struct Gyro__pt1_vec3_out {
+  Gyro_types__vec3 y;
+} Gyro__pt1_vec3_out;
+
+void Gyro__pt1_vec3_step(Gyro_types__vec3 prev, Gyro_types__vec3 x, float k,
+                         Gyro__pt1_vec3_out* _out);
+
+typedef struct Gyro__vec3_add_out {
+  Gyro_types__vec3 y;
+} Gyro__vec3_add_out;
+
+void Gyro__vec3_add_step(Gyro_types__vec3 a, Gyro_types__vec3 b,
+                         Gyro__vec3_add_out* _out);
+
+typedef struct Gyro__vec3_div_out {
+  Gyro_types__vec3 y;
+} Gyro__vec3_div_out;
+
+void Gyro__vec3_div_step(Gyro_types__vec3 a, float k,
+                         Gyro__vec3_div_out* _out);
+
+typedef struct Gyro__vec3_scale_out {
+  Gyro_types__vec3 y;
+} Gyro__vec3_scale_out;
+
+void Gyro__vec3_scale_step(Gyro_types__vec3 a, float k,
+                           Gyro__vec3_scale_out* _out);
 
 typedef struct Gyro__slew_un_axe_mem {
   int raw_prec;
@@ -199,106 +233,13 @@ void Gyro__gyro_calibration_automaton_step(Gyro_types__ivec3 raw_xyz,
                                            Gyro__gyro_calibration_automaton_out* _out,
                                            Gyro__gyro_calibration_automaton_mem* self);
 
-typedef struct Gyro__conv_LSB_dseconde_out {
-  Gyro_types__vec3 gyro_adc;
-} Gyro__conv_LSB_dseconde_out;
-
-void Gyro__conv_LSB_dseconde_step(Gyro_types__vec3 aligned_lsb,
-                                  float gyro_scale,
-                                  Gyro__conv_LSB_dseconde_out* _out);
-
-typedef struct Gyro__clock_divider_mem {
-  int previous_counter;
-} Gyro__clock_divider_mem;
-
-typedef struct Gyro__clock_divider_out {
-  int filter_ready;
-  int pid_ready;
-  int pid_update_counter;
-} Gyro__clock_divider_out;
-
-void Gyro__clock_divider_reset(Gyro__clock_divider_mem* self);
-
-void Gyro__clock_divider_step(int active_pid_loop_denom,
-                              Gyro__clock_divider_out* _out,
-                              Gyro__clock_divider_mem* self);
-
-typedef struct Gyro__pt1_filter_1d_mem {
-  float coordonees_filtres_old;
-} Gyro__pt1_filter_1d_mem;
-
-typedef struct Gyro__pt1_filter_1d_out {
-  float coordonees_filtres;
-} Gyro__pt1_filter_1d_out;
-
-void Gyro__pt1_filter_1d_reset(Gyro__pt1_filter_1d_mem* self);
-
-void Gyro__pt1_filter_1d_step(float coordonees, float coef,
-                              Gyro__pt1_filter_1d_out* _out,
-                              Gyro__pt1_filter_1d_mem* self);
-
-typedef struct Gyro__pt1_filter_mem {
-  Gyro__pt1_filter_1d_mem pt1_filter_1d[3];
-} Gyro__pt1_filter_mem;
-
-typedef struct Gyro__pt1_filter_out {
-  float downsampled_dps_float[3];
-} Gyro__pt1_filter_out;
-
-void Gyro__pt1_filter_reset(Gyro__pt1_filter_mem* self);
-
-void Gyro__pt1_filter_step(float gyro_adc_float[3], float lpf2_k,
-                           Gyro__pt1_filter_out* _out,
-                           Gyro__pt1_filter_mem* self);
-
-typedef struct Gyro__somme_mem {
-  float v;
-} Gyro__somme_mem;
-
-typedef struct Gyro__somme_out {
-  float acc_gyro_adc_float_1D;
-} Gyro__somme_out;
-
-void Gyro__somme_reset(Gyro__somme_mem* self);
-
-void Gyro__somme_step(float gyro_adc_float_1D, Gyro__somme_out* _out,
-                      Gyro__somme_mem* self);
-
-typedef struct Gyro__boxcar_filter_out {
-  float candidate[3];
-  float sample_sum_float[3];
-  int sample_count;
-} Gyro__boxcar_filter_out;
-
-void Gyro__boxcar_filter_step(float gyro_adc_float[3], float previous_sum[3],
-                              int previous_count, int was_filter_ready,
-                              Gyro__boxcar_filter_out* _out);
-
-typedef struct Gyro__filter_selection_mem {
-  float previous_sum[3];
-  int previous_count;
-  int was_filter_ready;
-  Gyro__pt1_filter_mem pt1_filter;
-} Gyro__filter_selection_mem;
-
-typedef struct Gyro__filter_selection_out {
-  float candidate[3];
-  float sample_sum_float[3];
-  int sample_count;
-} Gyro__filter_selection_out;
-
-void Gyro__filter_selection_reset(Gyro__filter_selection_mem* self);
-
-void Gyro__filter_selection_step(float gyro_adc_float[3],
-                                 int downsample_filter_enabled, float lpf2_k,
-                                 int filter_ready,
-                                 Gyro__filter_selection_out* _out,
-                                 Gyro__filter_selection_mem* self);
-
 typedef struct Gyro__downsample_and_clock_mem {
-  float v_118[3];
-  Gyro__filter_selection_mem filter_selection;
-  Gyro__clock_divider_mem clock_divider;
+  int prev_counter;
+  int was_filter_ready;
+  Gyro_types__vec3 prev_lpf;
+  Gyro_types__vec3 prev_sum;
+  int prev_count;
+  Gyro_types__vec3 prev_down;
 } Gyro__downsample_and_clock_mem;
 
 typedef struct Gyro__downsample_and_clock_out {
@@ -321,11 +262,11 @@ void Gyro__downsample_and_clock_step(Gyro_types__vec3 aligned_lsb,
                                      Gyro__downsample_and_clock_mem* self);
 
 typedef struct Gyro__task_gyro_sample_mem {
-  int v_124;
-  int v_123;
-  int v_122;
-  Gyro_types__vec3 v_121;
-  Gyro_types__vec3 v_119;
+  int v_138;
+  int v_137;
+  int v_136;
+  Gyro_types__vec3 v_135;
+  Gyro_types__vec3 v_134;
   int prev_time_us;
   Gyro__downsample_and_clock_mem downsample_and_clock;
   Gyro__slew_and_align_mem slew_and_align;

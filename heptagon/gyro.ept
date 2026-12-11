@@ -35,6 +35,38 @@ let
     o = [raw_xyz.iv_x,raw_xyz.iv_y,raw_xyz.iv_z];
 tel
 
+(* max(1, n) : evite une fenetre de calibration ou un diviseur nul *)
+fun at_least_one(n : int) returns (y : int)
+let
+  y = if n > 1 then n else 1;
+tel
+
+(* Un pas de filtre passe-bas PT1 : y = prev + k * (x - prev) *)
+fun pt1_vec3(prev : vec3; x : vec3; k : float) returns (y : vec3)
+let
+  y = { v_x = prev.v_x +. (k *. (x.v_x -. prev.v_x));
+        v_y = prev.v_y +. (k *. (x.v_y -. prev.v_y));
+        v_z = prev.v_z +. (k *. (x.v_z -. prev.v_z)) };
+tel
+
+(* Addition de deux vecteurs *)
+fun vec3_add(a : vec3; b : vec3) returns (y : vec3)
+let
+  y = { v_x = a.v_x +. b.v_x; v_y = a.v_y +. b.v_y; v_z = a.v_z +. b.v_z };
+tel
+
+(* Division d'un vecteur par un scalaire *)
+fun vec3_div(a : vec3; k : float) returns (y : vec3)
+let
+  y = { v_x = a.v_x /. k; v_y = a.v_y /. k; v_z = a.v_z /. k };
+tel
+
+(* Multiplication d'un vecteur par un scalaire *)
+fun vec3_scale(a : vec3; k : float) returns (y : vec3)
+let
+  y = { v_x = a.v_x *. k; v_y = a.v_y *. k; v_z = a.v_z *. k };
+tel
+
 (* -------------------------------------------------------------------------- *)
 (* Participant 1: Raw 16-bit Slew Limiter, Zero Subtraction & Board Alignment *)
 (* Reference: ref_gyro_slew_limiter, ref_align_sensor_via_rotation,           *)
@@ -269,78 +301,6 @@ tel
 (*            and gyro_filter_impl.c:35-44, 94)                               *)
 (* -------------------------------------------------------------------------- *)
 
-fun conv_LSB_dseconde(aligned_lsb:vec3;gyro_scale:float) returns (gyro_adc:vec3)
-let
-    gyro_adc = {v_x = aligned_lsb.v_x *. gyro_scale; v_y = aligned_lsb.v_y *. gyro_scale; v_z = aligned_lsb.v_z *. gyro_scale}
-tel
-
-node clock_divider(active_pid_loop_denom:int) returns (filter_ready:bool;pid_ready:bool;pid_update_counter:int)
-var
-    denom,previous_counter:int;
-let
-    denom = if active_pid_loop_denom < 1 then 1 else active_pid_loop_denom;
-
-    previous_counter = 0 fby pid_update_counter;
-    pid_update_counter = if (previous_counter % denom = 0) then 1 else previous_counter + 1;
-
-    filter_ready = pid_update_counter % denom = 0;
-    pid_ready = pid_update_counter % denom = denom/2;
-tel
-
-node pt1_filter_1d(coordonees:float;coef:float) returns (coordonees_filtres:float)
-var
-    coordonees_filtres_old:float;
-let
-    coordonees_filtres_old = 0.0 fby coordonees_filtres;
-    coordonees_filtres = coordonees_filtres_old +. coef *. (coordonees -. coordonees_filtres_old);
-tel
-
-node pt1_filter(gyro_adc_float:float^3;lpf2_k:float) returns (downsampled_dps_float:float^3)
-let
-    downsampled_dps_float = map<<3>> pt1_filter_1d(gyro_adc_float,lpf2_k^3);
-tel
-
-node somme(gyro_adc_float_1D:float) returns (acc_gyro_adc_float_1D:float)
-let
-    acc_gyro_adc_float_1D = (0.0 fby (acc_gyro_adc_float_1D))  +. gyro_adc_float_1D;
-tel
-
-fun boxcar_filter(gyro_adc_float:float^3;previous_sum:float^3;previous_count:int;was_filter_ready:bool) returns (candidate:float^3;sample_sum_float:float^3;sample_count:int)
-var
-    base_sum:float^3;
-    base_count:int;
-let
-    base_sum = if was_filter_ready then zero_float3 else previous_sum;
-    base_count = if was_filter_ready then 0 else previous_count;
-
-    sample_sum_float = map<<3>> (+.)(base_sum,gyro_adc_float);
-
-    sample_count = base_count + 1;
-
-    candidate = map<<3>> (/.)(sample_sum_float,float_of_int_ext(sample_count)^3);
-tel
-
-node filter_selection(gyro_adc_float:float^3;downsample_filter_enabled:bool;lpf2_k:float;filter_ready:bool) returns (candidate:float^3;sample_sum_float:float^3;sample_count:int)
-var
-    previous_sum:float^3;
-    previous_count:int;
-    was_filter_ready:bool;
-let
-    previous_sum = zero_float3 fby sample_sum_float;
-    previous_count = 0 fby sample_count;
-    was_filter_ready = false fby filter_ready;
-
-    if downsample_filter_enabled then
-        candidate = pt1_filter(gyro_adc_float,lpf2_k);
-        sample_sum_float = candidate;
-        sample_count = 0;
-    else
-        (candidate,
-        sample_sum_float,
-        sample_count) = boxcar_filter(gyro_adc_float,previous_sum,previous_count,was_filter_ready);
-    end
-tel
-
 node downsample_and_clock(
     aligned_lsb               : vec3;
     gyro_scale                : float;
@@ -357,43 +317,46 @@ node downsample_and_clock(
     pid_ready          : bool
 )
 var
-    gyro_adc_float,
-    candidate,
-    downsampled_dps_float,
-    sample_sum_float:float^3;
+  denom, prev_counter : int;
+  was_filter_ready : bool;
+  prev_lpf, lpf : vec3;
+  prev_sum, base_sum : vec3;
+  prev_count, base_count : int;
+  average, prev_down : vec3;
 let
-  (* TODO (Participant 3):
-     1. Scale aligned_lsb by gyro_scale to obtain gyro_adc (deg/s).
-     2. Advance pid_update_counter modulo max(1, active_pid_loop_denom)
-        and compute filter_ready (% denom = 0) and pid_ready (% denom = denom/2).
-     3. Update PT1 lowpass2 (when downsample_filter_enabled) or boxcar
-        sample_sum / sample_count (resetting after filter_ready ticks!), and
-        latch downsampled_dps on filter_ready ticks. *)
- (* 1. Scaling *)
-    gyro_adc = conv_LSB_dseconde(aligned_lsb,gyro_scale);
-    gyro_adc_float = vec3_en_float(gyro_adc);
+  (* 1. unites capteur -> degres par seconde *)
+  gyro_adc = vec3_scale(aligned_lsb, gyro_scale);
 
-    (* 2. Clock divider *)
-    (filter_ready,pid_ready,pid_update_counter) =
-        clock_divider(active_pid_loop_denom);
+  (* 2. compteur cyclique 1, 2, ..., denom, 1, 2, ... *)
+  denom              = at_least_one(active_pid_loop_denom);
+  prev_counter       = 0 fby pid_update_counter;
+  pid_update_counter = if (prev_counter % denom) = 0 then 1 else prev_counter + 1;
+  filter_ready       = (pid_update_counter % denom) = 0;
+  pid_ready          = (pid_update_counter % denom) = (denom / 2);
 
-    (* 3. Filter selection *)
-    (candidate,sample_sum_float,sample_count) =
-        filter_selection(
-            gyro_adc_float,
-            downsample_filter_enabled,
-            lpf2_k,
-            filter_ready
-        );
+  (* 3a. filtre PT1 : sa memoire n'avance que s'il est active *)
+  prev_lpf = zero_vec3 fby lpf;
+  lpf      = if downsample_filter_enabled
+             then pt1_vec3(prev_lpf, gyro_adc, lpf2_k)
+             else prev_lpf;
 
-    (* 4. Latch *)
-    downsampled_dps_float =
-        if filter_ready then candidate
-        else (zero_float3 fby downsampled_dps_float);
+  (* 3b. boxcar : on repart de zero au tick qui SUIT filter_ready *)
+  was_filter_ready = false fby filter_ready;
+  prev_sum         = zero_vec3 fby sample_sum;
+  prev_count       = 0 fby sample_count;
+  base_sum         = if was_filter_ready then zero_vec3 else prev_sum;
+  base_count       = if was_filter_ready then 0 else prev_count;
 
-    (* 5. Output conversion *)
-    downsampled_dps = float_en_vec3(downsampled_dps_float);
-    sample_sum = float_en_vec3(sample_sum_float);
+  sample_sum   = if downsample_filter_enabled then lpf else vec3_add(base_sum, gyro_adc);
+  sample_count = if downsample_filter_enabled then 0 else base_count + 1;
+
+  (* 3c. valeur publiee, rafraichie seulement quand filter_ready *)
+  average   = vec3_div(sample_sum, float_of_int_ext(at_least_one(sample_count)));
+  prev_down = zero_vec3 fby downsampled_dps;
+  downsampled_dps =
+    if filter_ready then
+      (if downsample_filter_enabled then sample_sum else average)
+    else prev_down;
 tel
 
 (* -------------------------------------------------------------------------- *)
